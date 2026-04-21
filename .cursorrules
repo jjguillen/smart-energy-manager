@@ -1,0 +1,12 @@
+# Reglas de Desarrollo - Java Stack
+
+## Gestión de Dependencias
+- Utiliza exclusivamente **Maven** (`pom.xml`).- Antes de añadir código que requiera librerías externas, verifica el `pom.xml`.- Si falta una dependencia, genera el bloque `<dependency>` y sugiere `mvn clean install`.
+
+## Estándares de Código y Lombok
+- **Prohibido** escribir Getters, Setters, Constructores o toString manualmente.- Usa anotaciones de **Lombok**: `@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@ToString`, `@Builder`.- Para logging, usa siempre `@Slf4j`.- En entidades de Hibernate, evita `@Data` o `@EqualsAndHashCode` en campos con relaciones `@OneToMany` para evitar bucles infinitos.
+
+## Hibernate & JavaFX
+- Las entidades deben usar anotaciones JPA/Hibernate estándar.
+- Los controladores JavaFX deben seguir el patrón MVC o MVVM.
+- Los archivos FXML deben tener nombres descriptivos y sus controladores asociados bien definidos.
