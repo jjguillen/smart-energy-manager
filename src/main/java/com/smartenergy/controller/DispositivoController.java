@@ -1,10 +1,13 @@
 package com.smartenergy.controller;
 
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 
 import com.smartenergy.model.Dispositivo;
 import com.smartenergy.service.DataInitializer;
 import com.smartenergy.service.DispositivoService;
+import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -20,7 +23,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 
 import java.net.URL;
-import java.util.List;
 import java.util.ResourceBundle;
 
 public class DispositivoController implements Initializable {
@@ -64,18 +66,20 @@ public class DispositivoController implements Initializable {
     public void initialize(URL location, ResourceBundle resources) {
         initializeColumns();
         initializeSelection();
-        new DataInitializer().initializeIfEmpty();
-        loadDispositivos();
+        runAsync(() -> {
+            new DataInitializer().initializeIfEmpty();
+            return dispositivoService.findAll();
+        }, dispositivos -> dispositivosTable.setItems(FXCollections.observableArrayList(dispositivos)));
         clearDetails();
     }
 
     @FXML
     private void onNuevo() {
         Optional<Dispositivo> nuevoDispositivo = showDispositivoDialog(null);
-        nuevoDispositivo.ifPresent(dispositivo -> {
+        nuevoDispositivo.ifPresent(dispositivo -> runAsync(() -> {
             dispositivoService.save(dispositivo);
-            loadDispositivos();
-        });
+            return dispositivoService.findAll();
+        }, dispositivos -> dispositivosTable.setItems(FXCollections.observableArrayList(dispositivos))));
     }
 
     @FXML
@@ -87,9 +91,13 @@ public class DispositivoController implements Initializable {
         Optional<Dispositivo> editado = showDispositivoDialog(selected);
         editado.ifPresent(dispositivoActualizado -> {
             dispositivoActualizado.setId(selected.getId());
-            dispositivoService.update(dispositivoActualizado);
-            loadDispositivos();
-            reselectById(selected.getId());
+            runAsync(() -> {
+                dispositivoService.update(dispositivoActualizado);
+                return dispositivoService.findAll();
+            }, dispositivos -> {
+                dispositivosTable.setItems(FXCollections.observableArrayList(dispositivos));
+                reselectById(selected.getId());
+            });
         });
     }
 
@@ -106,9 +114,13 @@ public class DispositivoController implements Initializable {
         confirm.setContentText("Se eliminara '" + selected.getNombre() + "'. Esta accion no se puede deshacer.");
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
-            dispositivoService.delete(selected.getId());
-            loadDispositivos();
-            clearDetails();
+            runAsync(() -> {
+                dispositivoService.delete(selected.getId());
+                return dispositivoService.findAll();
+            }, dispositivos -> {
+                dispositivosTable.setItems(FXCollections.observableArrayList(dispositivos));
+                clearDetails();
+            });
         }
     }
 
@@ -131,11 +143,6 @@ public class DispositivoController implements Initializable {
             }
             showDetails(selected);
         });
-    }
-
-    private void loadDispositivos() {
-        List<Dispositivo> dispositivos = dispositivoService.findAll();
-        dispositivosTable.setItems(FXCollections.observableArrayList(dispositivos));
     }
 
     private void showDetails(Dispositivo dispositivo) {
@@ -199,15 +206,25 @@ public class DispositivoController implements Initializable {
 
         String nombre = nombreField.getText().trim();
         String tipo = tipoField.getText().trim();
-        Double potencia = parseDoubleOrDefault(potenciaField.getText().trim(), 0.0);
-        boolean activo = !"inactivo".equalsIgnoreCase(estadoField.getText().trim());
+        String potenciaRaw = potenciaField.getText().trim();
+        String estadoRaw = estadoField.getText().trim();
 
-        if (nombre.isBlank() || tipo.isBlank()) {
-            Alert error = new Alert(Alert.AlertType.ERROR, "Nombre y tipo son obligatorios.");
-            error.setHeaderText("Datos invalidos");
-            error.showAndWait();
+        if (nombre.isBlank() || tipo.isBlank() || potenciaRaw.isBlank() || estadoRaw.isBlank()) {
+            showValidationError("Ningun campo puede quedar vacio.");
             return Optional.empty();
         }
+
+        Double potencia = parseDoubleOrDefault(potenciaRaw, -1.0);
+        if (potencia <= 0) {
+            showValidationError("La potencia nominal debe ser un numero positivo.");
+            return Optional.empty();
+        }
+
+        if (!"activo".equalsIgnoreCase(estadoRaw) && !"inactivo".equalsIgnoreCase(estadoRaw)) {
+            showValidationError("El estado debe ser 'activo' o 'inactivo'.");
+            return Optional.empty();
+        }
+        boolean activo = "activo".equalsIgnoreCase(estadoRaw);
 
         Dispositivo dispositivo = new Dispositivo();
         dispositivo.setNombre(nombre);
@@ -240,5 +257,33 @@ public class DispositivoController implements Initializable {
 
     private String valueOrEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private void showValidationError(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setHeaderText("Validacion de formulario");
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void showPersistenceError() {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setHeaderText("Error de persistencia");
+        alert.setContentText("Ha ocurrido un error al acceder a la base de datos. Intentalo de nuevo.");
+        alert.showAndWait();
+    }
+
+    private <T> void runAsync(Callable<T> task, java.util.function.Consumer<T> onSuccess) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.call();
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        }).thenAccept(result -> Platform.runLater(() -> onSuccess.accept(result)))
+                .exceptionally(ex -> {
+                    Platform.runLater(this::showPersistenceError);
+                    return null;
+                });
     }
 }

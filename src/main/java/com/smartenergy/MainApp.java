@@ -2,6 +2,7 @@ package com.smartenergy;
 
 import java.io.IOException;
 
+import com.smartenergy.dao.JpaManager;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -24,6 +25,13 @@ public class MainApp extends Application {
         stage.setTitle("Smart Energy Manager");
         stage.setScene(scene);
         stage.show();
+    }
+
+    @Override
+    public void stop() {
+        if (JpaManager.getEntityManagerFactory().isOpen()) {
+            JpaManager.getEntityManagerFactory().close();
+        }
     }
 
     public static void main(String[] args) {

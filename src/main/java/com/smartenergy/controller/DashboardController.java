@@ -11,10 +11,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 
 import com.smartenergy.model.Lectura;
 import com.smartenergy.service.DispositivoService;
 import com.smartenergy.service.LecturaService;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.chart.BarChart;
@@ -42,11 +45,10 @@ public class DashboardController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        loadSummaryCards();
-        loadWeeklyChart();
+        runAsync(this::fetchDashboardData, this::renderDashboard);
     }
 
-    private void loadSummaryCards() {
+    private DashboardData fetchDashboardData() {
         YearMonth currentMonth = YearMonth.now();
         LocalDateTime startMonth = currentMonth.atDay(1).atStartOfDay();
         LocalDateTime endMonth = currentMonth.atEndOfMonth().atTime(23, 59, 59);
@@ -55,13 +57,7 @@ public class DashboardController implements Initializable {
         double totalKwh = lecturasMes.stream().mapToDouble(l -> safe(l.getConsumoKwh())).sum();
         double totalCoste = lecturasMes.stream().mapToDouble(l -> safe(l.getCosteEuros())).sum();
         long activos = dispositivoService.findAll().stream().filter(d -> Boolean.TRUE.equals(d.getActivo())).count();
-
-        totalKwhMesLabel.setText(String.format("%.3f kWh", totalKwh));
-        costeTotalMesLabel.setText(String.format("%.2f EUR", totalCoste));
-        dispositivosActivosLabel.setText(String.valueOf(activos));
-    }
-
-    private void loadWeeklyChart() {
+        
         LocalDate today = LocalDate.now();
         LocalDate start = today.minusDays(6);
         LocalDateTime from = start.atStartOfDay();
@@ -84,10 +80,17 @@ public class DashboardController implements Initializable {
                 totalPorDia.put(date, totalPorDia.get(date) + safe(lectura.getConsumoKwh()));
             }
         }
+        return new DashboardData(totalKwh, totalCoste, activos, totalPorDia);
+    }
+
+    private void renderDashboard(DashboardData data) {
+        totalKwhMesLabel.setText(String.format("%.3f kWh", data.totalKwhMes()));
+        costeTotalMesLabel.setText(String.format("%.2f EUR", data.totalCosteMes()));
+        dispositivosActivosLabel.setText(String.valueOf(data.dispositivosActivos()));
 
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Consumo diario (kWh)");
-        for (Map.Entry<LocalDate, Double> entry : totalPorDia.entrySet()) {
+        for (Map.Entry<LocalDate, Double> entry : data.totalPorDia().entrySet()) {
             DayOfWeek dayOfWeek = entry.getKey().getDayOfWeek();
             String label = dayOfWeek.getDisplayName(TextStyle.FULL, ES_LOCALE);
             series.getData().add(new XYChart.Data<>(capitalize(label), round3(entry.getValue())));
@@ -107,5 +110,27 @@ public class DashboardController implements Initializable {
 
     private double round3(double value) {
         return Math.round(value * 1000.0) / 1000.0;
+    }
+
+    private <T> void runAsync(Callable<T> task, java.util.function.Consumer<T> onSuccess) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.call();
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        }).thenAccept(result -> Platform.runLater(() -> onSuccess.accept(result)))
+                .exceptionally(ex -> {
+                    Platform.runLater(() -> {
+                        totalKwhMesLabel.setText("-");
+                        costeTotalMesLabel.setText("-");
+                        dispositivosActivosLabel.setText("-");
+                    });
+                    return null;
+                });
+    }
+
+    private record DashboardData(double totalKwhMes, double totalCosteMes, long dispositivosActivos,
+                                 Map<LocalDate, Double> totalPorDia) {
     }
 }

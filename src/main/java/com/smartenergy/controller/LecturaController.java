@@ -9,11 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 
 import com.smartenergy.model.Dispositivo;
 import com.smartenergy.model.Lectura;
 import com.smartenergy.service.DispositivoService;
 import com.smartenergy.service.LecturaService;
+import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -68,6 +71,7 @@ public class LecturaController implements Initializable {
     private Label totalCosteLabel;
 
     private List<Lectura> allLecturas = new ArrayList<>();
+    private List<Dispositivo> dispositivosCache = new ArrayList<>();
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -93,8 +97,10 @@ public class LecturaController implements Initializable {
     private void onNuevaLectura() {
         Optional<Lectura> lectura = showNuevaLecturaDialog();
         lectura.ifPresent(item -> {
-            lecturaService.save(item);
-            refreshData();
+            runAsync(() -> {
+                lecturaService.save(item);
+                return fetchSnapshot();
+            }, this::applySnapshot);
         });
     }
 
@@ -116,16 +122,14 @@ public class LecturaController implements Initializable {
     }
 
     private void refreshData() {
-        loadFilterOptions();
-        allLecturas = lecturaService.findAll();
-        applyFilters();
+        runAsync(this::fetchSnapshot, this::applySnapshot);
     }
 
     private void loadFilterOptions() {
         FilterOption current = dispositivoFilterCombo.getValue();
         List<FilterOption> options = new ArrayList<>();
         options.add(new FilterOption(null, "Todos"));
-        for (Dispositivo dispositivo : dispositivoService.findAll()) {
+        for (Dispositivo dispositivo : dispositivosCache) {
             options.add(new FilterOption(dispositivo.getId(), dispositivo.getNombre()));
         }
         dispositivoFilterCombo.setItems(FXCollections.observableArrayList(options));
@@ -164,7 +168,7 @@ public class LecturaController implements Initializable {
         ButtonType guardarButton = new ButtonType("Guardar", ButtonBar.ButtonData.OK_DONE);
         dialog.getButtonTypes().setAll(guardarButton, ButtonType.CANCEL);
 
-        ComboBox<Dispositivo> dispositivoCombo = new ComboBox<>(FXCollections.observableArrayList(dispositivoService.findAll()));
+        ComboBox<Dispositivo> dispositivoCombo = new ComboBox<>(FXCollections.observableArrayList(dispositivosCache));
         dispositivoCombo.setCellFactory(listView -> new javafx.scene.control.ListCell<>() {
             @Override
             protected void updateItem(Dispositivo item, boolean empty) {
@@ -216,26 +220,37 @@ public class LecturaController implements Initializable {
 
         Dispositivo dispositivo = dispositivoCombo.getValue();
         if (dispositivo == null) {
-            showError("Debes seleccionar un dispositivo.");
+            showValidationError("Debes seleccionar un dispositivo.");
             return Optional.empty();
         }
 
-        double consumo = parseDoubleOrDefault(consumoField.getText(), -1);
-        if (consumo < 0) {
-            showError("El consumo debe ser un numero valido mayor o igual a 0.");
+        String consumoRaw = consumoField.getText() == null ? "" : consumoField.getText().trim();
+        String horaRaw = horaField.getText() == null ? "" : horaField.getText().trim();
+        LocalDate fecha = fechaPicker.getValue();
+        if (consumoRaw.isBlank() || horaRaw.isBlank() || fecha == null) {
+            showValidationError("Ningun campo puede quedar vacio.");
+            return Optional.empty();
+        }
+
+        double consumo = parseDoubleOrDefault(consumoRaw, -1);
+        if (consumo <= 0) {
+            showValidationError("El consumo kWh debe ser un numero positivo.");
             return Optional.empty();
         }
 
         LocalTime hora;
         try {
-            hora = LocalTime.parse(horaField.getText().trim());
+            hora = LocalTime.parse(horaRaw);
         } catch (Exception ex) {
-            showError("La hora debe tener formato HH:mm.");
+            showValidationError("La hora debe tener formato HH:mm.");
             return Optional.empty();
         }
 
-        LocalDate fecha = fechaPicker.getValue() == null ? LocalDate.now() : fechaPicker.getValue();
         LocalDateTime fechaHora = LocalDateTime.of(fecha, hora);
+        if (fechaHora.isAfter(LocalDateTime.now())) {
+            showValidationError("La fecha de la lectura no puede ser futura.");
+            return Optional.empty();
+        }
 
         Lectura lectura = new Lectura();
         lectura.setDispositivo(dispositivo);
@@ -262,10 +277,17 @@ public class LecturaController implements Initializable {
         return afterDesde && beforeHasta;
     }
 
-    private void showError(String message) {
+    private void showValidationError(String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setHeaderText("Datos invalidos");
+        alert.setHeaderText("Validacion de formulario");
         alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void showPersistenceError() {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setHeaderText("Error de persistencia");
+        alert.setContentText("Ha ocurrido un error al acceder a la base de datos. Intentalo de nuevo.");
         alert.showAndWait();
     }
 
@@ -289,10 +311,38 @@ public class LecturaController implements Initializable {
         return value == null || value.isBlank() ? "-" : value;
     }
 
+    private Snapshot fetchSnapshot() {
+        return new Snapshot(dispositivoService.findAll(), lecturaService.findAll());
+    }
+
+    private void applySnapshot(Snapshot snapshot) {
+        dispositivosCache = snapshot.dispositivos();
+        allLecturas = snapshot.lecturas();
+        loadFilterOptions();
+        applyFilters();
+    }
+
+    private <T> void runAsync(Callable<T> task, java.util.function.Consumer<T> onSuccess) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.call();
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        }).thenAccept(result -> Platform.runLater(() -> onSuccess.accept(result)))
+                .exceptionally(ex -> {
+                    Platform.runLater(this::showPersistenceError);
+                    return null;
+                });
+    }
+
     private record FilterOption(Long dispositivoId, String label) {
         @Override
         public String toString() {
             return label;
         }
+    }
+
+    private record Snapshot(List<Dispositivo> dispositivos, List<Lectura> lecturas) {
     }
 }
