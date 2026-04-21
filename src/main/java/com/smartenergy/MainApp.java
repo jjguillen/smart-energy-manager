@@ -1,16 +1,25 @@
 package com.smartenergy;
 
+import java.io.IOException;
+
 import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 public class MainApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        StackPane root = new StackPane();
-        Scene scene = new Scene(root, 900, 600);
+        Parent root;
+        try {
+            root = FXMLLoader.load(getClass().getResource("/com/smartenergy/fxml/main.fxml"));
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo iniciar la aplicacion JavaFX", e);
+        }
+        Scene scene = new Scene(root, 1000, 640);
+        scene.getStylesheets().add(getClass().getResource("/com/smartenergy/css/styles.css").toExternalForm());
 
         stage.setTitle("Smart Energy Manager");
         stage.setScene(scene);

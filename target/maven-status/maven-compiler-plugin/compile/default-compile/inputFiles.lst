@@ -1,3 +1,4 @@
+D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\controller\MainController.java
 D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\dao\DispositivoDAO.java
 D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\dao\DispositivoDAOImpl.java
 D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\dao\JpaManager.java
@@ -6,3 +7,6 @@ D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenerg
 D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\MainApp.java
 D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\model\Dispositivo.java
 D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\model\Lectura.java
+D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\service\DataInitializer.java
+D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\service\DispositivoService.java
+D:\Workspaces\workspace-cursor\smart-energy-manager\src\main\java\com\smartenergy\service\LecturaService.java

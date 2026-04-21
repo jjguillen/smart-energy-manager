@@ -1,0 +1,51 @@
+.app-root {
+    -fx-background-color: #1a1a2e;
+    -fx-font-family: "Segoe UI", "Arial", sans-serif;
+}
+
+.sidebar {
+    -fx-background-color: #131326;
+}
+
+.sidebar-title {
+    -fx-text-fill: white;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 12 0;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-border-color: #e94560;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-padding: 10 14 10 14;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: #e94560;
+}
+
+.content-pane {
+    -fx-background-color: #1a1a2e;
+    -fx-padding: 24;
+}
+
+.view-box {
+    -fx-padding: 10;
+}
+
+.view-title {
+    -fx-text-fill: white;
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.view-subtitle {
+    -fx-text-fill: white;
+    -fx-opacity: 0.85;
+    -fx-font-size: 14px;
+}
