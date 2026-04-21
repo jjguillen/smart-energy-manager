@@ -16,22 +16,22 @@ public class MainController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        loadView("panel-view.fxml");
+        loadView("dashboard.fxml");
     }
 
     @FXML
     private void showPanel() {
-        loadView("panel-view.fxml");
+        loadView("dashboard.fxml");
     }
 
     @FXML
     private void showDispositivos() {
-        loadView("dispositivos-view.fxml");
+        loadView("dispositivos.fxml");
     }
 
     @FXML
     private void showLecturas() {
-        loadView("lecturas-view.fxml");
+        loadView("lecturas.fxml");
     }
 
     private void loadView(String fxmlName) {

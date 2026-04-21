@@ -94,7 +94,7 @@ public class LecturaDAOImpl implements LecturaDAO {
         try {
             tx.begin();
             List<Lectura> lecturas = em
-                    .createQuery("SELECT l FROM Lectura l", Lectura.class)
+                    .createQuery("SELECT l FROM Lectura l JOIN FETCH l.dispositivo", Lectura.class)
                     .getResultList();
             tx.commit();
             return lecturas;
@@ -115,7 +115,7 @@ public class LecturaDAOImpl implements LecturaDAO {
         try {
             tx.begin();
             List<Lectura> lecturas = em.createQuery(
-                            "SELECT l FROM Lectura l WHERE l.dispositivo.id = :dispositivoId ORDER BY l.fechaHora",
+                            "SELECT l FROM Lectura l JOIN FETCH l.dispositivo WHERE l.dispositivo.id = :dispositivoId ORDER BY l.fechaHora",
                             Lectura.class)
                     .setParameter("dispositivoId", dispositivoId)
                     .getResultList();
@@ -138,7 +138,7 @@ public class LecturaDAOImpl implements LecturaDAO {
         try {
             tx.begin();
             List<Lectura> lecturas = em.createQuery(
-                            "SELECT l FROM Lectura l WHERE l.fechaHora BETWEEN :desde AND :hasta ORDER BY l.fechaHora",
+                            "SELECT l FROM Lectura l JOIN FETCH l.dispositivo WHERE l.fechaHora BETWEEN :desde AND :hasta ORDER BY l.fechaHora",
                             Lectura.class)
                     .setParameter("desde", desde)
                     .setParameter("hasta", hasta)
